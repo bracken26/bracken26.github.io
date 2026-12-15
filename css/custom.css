@@ -1,0 +1,6 @@
+/* custom.css - my overrides of the Bootstrap theme (loaded AFTER styles.css so it wins the cascade) */
+.bg-primary { background-color: #002e5d !important; }   /* BYU navy sidebar */
+.text-primary { color: #0062b8 !important; }
+a { color: #0062b8; }
+.social-icon { background-color: #002e5d !important; }
+.social-icon:hover { background-color: #0062b8 !important; }

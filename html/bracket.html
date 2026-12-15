@@ -1,0 +1,164 @@
+<!--
+Bracken Warburton
+IS 201 - AI web app: CFP Bracket Maker
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CFP Bracket Maker 2026-27</title>
+<style>
+  body { margin:0; background:#0b1f3a; color:#f2f2f2; font-family: Verdana, Geneva, sans-serif; }
+  header { background:#13294b; border-bottom:4px solid #c99700; padding:14px 24px; }
+  header h1 { margin:0; font-family: Impact, "Arial Black", sans-serif; color:#c99700; letter-spacing:2px; }
+  header a { color:#8fd3ff; text-decoration:none; font-size:14px; }
+  .controls { padding:14px 24px; }
+  button { background:#c99700; color:#0b1f3a; border:none; padding:9px 16px; font-weight:bold; cursor:pointer; margin-right:8px; }
+  button:hover { background:#ffd34d; }
+  label { font-size:13px; margin-left:10px; }
+  .bracket { display:flex; gap:28px; padding:10px 24px 40px; overflow-x:auto; }
+  .round { display:flex; flex-direction:column; justify-content:space-around; min-width:190px; }
+  .round h3 { text-align:center; color:#c99700; font-size:13px; text-transform:uppercase; margin:0 0 8px; }
+  .game { background:#13294b; border:1px solid #2c4a75; margin:10px 0; }
+  .team { padding:8px 10px; cursor:pointer; display:flex; justify-content:space-between; border-bottom:1px solid #2c4a75; min-height:18px; }
+  .team:last-child { border-bottom:none; }
+  .team:hover { background:#1d3a66; }
+  .team.empty { color:#5d7394; cursor:default; }
+  .team.win { background:#c99700; color:#0b1f3a; font-weight:bold; }
+  .team.lose { color:#6b7f9c; text-decoration:line-through; }
+  .seed { font-size:11px; opacity:.8; margin-right:6px; }
+  .byu { color:#8fd3ff; }
+  .team.win .byu { color:#0b1f3a; }
+  #champ { text-align:center; font-size:26px; font-family: Impact, "Arial Black", sans-serif; color:#c99700; min-height:40px; padding:6px; }
+  #upsets { text-align:center; font-size:13px; color:#8fd3ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CFP BRACKET MAKER 2026-27</h1>
+  <a href="cfp.html">&larr; Back to my CFP page</a> &nbsp;|&nbsp; <a href="../index.html">Home</a>
+</header>
+
+<div class="controls">
+  <button onclick="reset()">Reset</button>
+  <button onclick="simulate()">Simulate the rest</button>
+  <label>Chaos level:
+    <input type="range" id="chaos" min="0" max="100" value="35">
+  </label>
+  <span id="chaosLabel"></span>
+</div>
+
+<div id="champ"></div>
+<div id="upsets"></div>
+<div class="bracket" id="bracket"></div>
+
+<script>
+  const TEAMS = {
+    1:"Georgia", 2:"Utah", 3:"Notre Dame", 4:"Wake Forest",
+    5:"Texas", 6:"Tennessee", 7:"Miami", 8:"BYU",
+    9:"Indiana", 10:"Texas Tech", 11:"Iowa", 12:"Boise State"
+  };
+
+  // Each game: [teamA source, teamB source]. A number = seed; "g#" = winner of game #.
+  const GAMES = [
+    // First round (0-3)
+    [8,9],[5,12],[7,10],[6,11],
+    // Quarterfinals (4-7)
+    [1,"g0"],[4,"g1"],[2,"g2"],[3,"g3"],
+    // Semifinals (8-9)
+    ["g4","g5"],["g6","g7"],
+    // Championship (10)
+    ["g8","g9"]
+  ];
+  const ROUNDS = [
+    {name:"First Round", games:[0,1,2,3]},
+    {name:"Quarterfinals", games:[4,5,6,7]},
+    {name:"Semifinals", games:[8,9]},
+    {name:"Championship", games:[10]}
+  ];
+
+  let winners = Array(GAMES.length).fill(null);
+
+  function teamIn(src){ return typeof src === "number" ? src : winners[+src.slice(1)]; }
+
+  function pick(g, seed){
+    if(seed == null) return;
+    winners[g] = seed;
+    // clear any later picks that no longer make sense
+    for(let i = g + 1; i < GAMES.length; i++){
+      const [a,b] = GAMES[i].map(teamIn);
+      if(winners[i] != null && winners[i] !== a && winners[i] !== b) winners[i] = null;
+    }
+    draw();
+  }
+
+  // Chance the better seed wins: closer seeds = closer to a coin flip, chaos pushes toward 50/50
+  function favoriteOdds(a, b){
+    const gap = Math.abs(a - b);
+    const base = 0.5 + Math.min(gap, 11) * 0.035;
+    const chaos = document.getElementById("chaos").value / 100;
+    return base - (base - 0.5) * chaos;
+  }
+
+  function simulate(){
+    for(let i = 0; i < GAMES.length; i++){
+      if(winners[i] != null) continue;
+      const [a,b] = GAMES[i].map(teamIn);
+      const fav = Math.min(a,b), dog = Math.max(a,b);
+      winners[i] = Math.random() < favoriteOdds(fav, dog) ? fav : dog;
+    }
+    draw();
+  }
+
+  function reset(){ winners = Array(GAMES.length).fill(null); draw(); }
+
+  function teamHTML(g, seed){
+    if(seed == null) return `<div class="team empty">TBD</div>`;
+    const w = winners[g];
+    const cls = w == null ? "" : (w === seed ? "win" : "lose");
+    const name = TEAMS[seed];
+    return `<div class="team ${cls}" onclick="pick(${g},${seed})">
+              <span><span class="seed">${seed}</span><span class="${name==='BYU'?'byu':''}">${name}</span></span>
+            </div>`;
+  }
+
+  function draw(){
+    let html = "";
+    ROUNDS.forEach(r => {
+      html += `<div class="round"><h3>${r.name}</h3>`;
+      r.games.forEach(g => {
+        const [a,b] = GAMES[g].map(teamIn);
+        html += `<div class="game">${teamHTML(g,a)}${teamHTML(g,b)}</div>`;
+      });
+      html += `</div>`;
+    });
+    document.getElementById("bracket").innerHTML = html;
+
+    const champ = winners[10];
+    document.getElementById("champ").textContent =
+      champ ? `🏆 ${TEAMS[champ]} wins the national title!` : "";
+
+    // count upsets (lower seed beats higher seed)
+    let upsets = 0;
+    GAMES.forEach((game, i) => {
+      if(winners[i] == null) return;
+      const [a,b] = game.map(teamIn);
+      if(winners[i] === Math.max(a,b)) upsets++;
+    });
+    document.getElementById("upsets").textContent =
+      winners.some(w => w != null) ? `Upsets in your bracket: ${upsets}` : "Click a team to pick the winner of each game.";
+
+    document.getElementById("chaosLabel").textContent = chaosName();
+  }
+
+  function chaosName(){
+    const v = document.getElementById("chaos").value;
+    return v < 25 ? "Chalk" : v < 60 ? "Normal" : v < 85 ? "Upset city" : "Total chaos";
+  }
+
+  document.getElementById("chaos").addEventListener("input", draw);
+  draw();
+</script>
+</body>
+</html>
